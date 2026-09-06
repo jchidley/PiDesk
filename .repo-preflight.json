@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "kind": "repo-preflight-disposition",
+  "identity": "github.com/jchidley/PiDesk",
+  "decision": "changes-published",
+  "reviewedCommit": "c3b3752f311f06b9173eb222332f993bff097a4a",
+  "operation": "inspect",
+  "files": {
+    "AGENTS.md": "992639b2c412df55254f94b3c122c3b9f7fbae2f113b00b12bc37faaaa228496",
+    "README.md": "340646bcea8c3fbcba9587d120b73945ab939d533e66233f8cb81567c2e8d926",
+    "docs/development.md": "88048248918e149178bbf979e682fb6b461750b542482507b733240be67ae1c8",
+    "docs/improvement-plan.md": "575ba88c03b15ca7af0dde6b88aca3cc9ef4f52a2635761543ea47cf9ba4d4cb"
+  },
+  "profileId": "4e2f946311539a962f68da645c3a22ac068d8be0022fc08f8ed3cae14331fcc2",
+  "reviewer": "controller-pi-session-01a07795-640e-7529-b8bf-bbdc58622b3e",
+  "summary": "Validated guidance changes are published at the reviewed commit.",
+  "evidenceSummary": [
+    "Validated guidance candidate committed and pushed to main at c3b3752f311f06b9173eb222332f993bff097a4a; post-publication Repo Preflight reports current.",
+    "Account-wide rollout identity, source scope, disposition, and validation evidence were reconciled."
+  ],
+  "limitations": [
+    "No .NET suite, analyzer build, WinUI, WSL backend, provider prompt, or media inspection executed; builders and desktop operations are outside worker authorization.",
+    "Protocol runtime/source inspection is selected ranges, not full RPC compatibility recertification. Existing 0.85.x baseline retained, not newly adopted."
+  ],
+  "recordedAt": "2026-09-06T22:49:05.392Z",
+  "publicationApproved": false
+}
