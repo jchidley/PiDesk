@@ -49,7 +49,7 @@ Run the UI tests against a launched process:
 ./ui-tests.ps1 -AppPid <PID>
 ```
 
-The UI test sends one small model prompt and may incur a small provider charge. The latest recorded result is in [`docs/evidence/ui-test-results.json`](docs/evidence/ui-test-results.json).
+The UI test sends two model prompts, including an abort test that requests a PowerShell sleep, and may incur provider cost. Obtain explicit approval for this live smoke test; use the deterministic protocol suite for ordinary offline validation. The latest recorded result is in [`docs/evidence/ui-test-results.json`](docs/evidence/ui-test-results.json).
 
 ## About This Code
 

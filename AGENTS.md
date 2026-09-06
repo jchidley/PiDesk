@@ -10,7 +10,7 @@
 | Real-Pi UI smoke | `./ui-tests.ps1 -AppPid <PID>` |
 | Milestone 1 fixture UI | Launch with `--args "--ui-test-rpc=<fixture>"`, then `./milestone1-ui-tests.ps1 -AppPid <PID>` |
 
-Run commands from the repository root in PowerShell 7. `BuildAndRun.ps1` remains attached while PiDesk is open; elapsed shell time includes application runtime. UI tests send a real model prompt and may incur provider cost.
+Run commands from the repository root in PowerShell 7. `BuildAndRun.ps1` remains attached while PiDesk is open; elapsed shell time includes application runtime. `ui-tests.ps1` sends two real model prompts (one is aborted) and may incur provider cost; obtain explicit approval for that smoke test. Fixture UI suites avoid provider calls but still operate the desktop and clipboard. Do not treat a documentation review as permission to launch them.
 
 ## Sources of truth
 

@@ -66,7 +66,7 @@ $result = ./BuildAndRun.ps1 . --detach --json --arch x64 --args "--ui-test-rpc=$
 
 The focused suite verifies the accessible default selection, keyboard-driven confirmed WSL replacement, and failed replacement preserving the prior backend, project, conversation, and composer. The 17-scenario activity suite makes no provider request: its JSONL records pass through the production RPC client, typed session service, activity reducer, ViewModel, and XAML. It covers safe Markdown, streaming and final tool states, failed tools, first-class diffs, keyboard expansion, selection/copy, bounded automation names, responsive 10,000-line output, Stop, and clean shutdown. Retained results are in `docs/evidence/milestone1-ui-test-results.json`; the reviewed screenshot is `docs/images/milestone1-activity.png`.
 
-For the bounded real-Pi smoke, launch PiDesk normally and run:
+For the bounded real-Pi smoke, obtain explicit approval for the two provider prompts and desktop operations, then launch PiDesk normally and run:
 
 ```powershell
 ./ui-tests.ps1 -AppPid <PID>

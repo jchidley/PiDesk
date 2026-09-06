@@ -181,7 +181,7 @@ Completed originally with 45 passing deterministic protocol tests (the current c
 
 ### Entry investigation
 
-Before implementation, verify switch, fork, clone, naming, export, and tree-navigation semantics against the supported Pi source and tests. Resolve session listing by either securing an upstream RPC command or documenting and testing a read-only index against the supported session format. Record the decision and fallback before building the browser UI.
+Before implementation, verify switch, fork, clone, naming, export, and tree-navigation semantics against the supported Pi source and tests. Resolve session listing through a supported upstream RPC command. The investigation below rejected a client-side session-file index; do not reopen that fallback or inspect Pi-owned session storage to bypass the blocker.
 
 Investigation completed against the installed Pi 0.84.4 documentation, declarations, compiled source, source maps, and the corresponding upstream session/RPC tests:
 
