@@ -152,9 +152,10 @@
                 SelectionMode="None">
                 <ListView.ItemTemplate>
                     <DataTemplate x:DataType="models:ChatMessage">
+                        <!-- Automation IDs derive from the immutable activity key; explicit OneTime is intentional. -->
                         <Border
                             Padding="16,12"
-                            AutomationProperties.AutomationId="{x:Bind ItemAutomationId}"
+                            AutomationProperties.AutomationId="{x:Bind ItemAutomationId, Mode=OneTime}"
                             AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}"
                             Background="{ThemeResource CardBackgroundFillColorDefaultBrush}"
                             BorderBrush="{ThemeResource CardStrokeColorDefaultBrush}"
@@ -177,11 +178,11 @@
                                         Text="{x:Bind Role, Mode=OneWay}" />
                                     <controls:SafeMarkdownBlock
                                         AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}"
-                                        ContentAutomationId="{x:Bind ContentAutomationId}"
+                                        ContentAutomationId="{x:Bind ContentAutomationId, Mode=OneTime}"
                                         Text="{x:Bind Text, Mode=OneWay}"
                                         Visibility="{x:Bind local:MainPage.InvertBoolToVisibility(IsExpandable), Mode=OneWay}" />
                                     <Expander
-                                        AutomationProperties.AutomationId="{x:Bind ExpanderAutomationId}"
+                                        AutomationProperties.AutomationId="{x:Bind ExpanderAutomationId, Mode=OneTime}"
                                         AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}"
                                         Header="{x:Bind Summary, Mode=OneWay}"
                                         HorizontalContentAlignment="Stretch"
@@ -196,7 +197,7 @@
                                                 Text="Arguments"
                                                 Visibility="{x:Bind local:MainPage.BoolToVisibility(HasArguments), Mode=OneWay}" />
                                             <TextBlock
-                                                AutomationProperties.AutomationId="{x:Bind ArgumentsAutomationId}"
+                                                AutomationProperties.AutomationId="{x:Bind ArgumentsAutomationId, Mode=OneTime}"
                                                 AutomationProperties.Name="Arguments"
                                                 FontFamily="Cascadia Mono"
                                                 IsTextSelectionEnabled="True"
@@ -204,7 +205,7 @@
                                                 TextWrapping="Wrap"
                                                 Visibility="{x:Bind local:MainPage.BoolToVisibility(HasArguments), Mode=OneWay}" />
                                             <TextBlock
-                                                AutomationProperties.AutomationId="{x:Bind DetailAutomationId}"
+                                                AutomationProperties.AutomationId="{x:Bind DetailAutomationId, Mode=OneTime}"
                                                 AutomationProperties.Name="{x:Bind AutomationName, Mode=OneWay}"
                                                 FontFamily="Cascadia Mono"
                                                 IsTextSelectionEnabled="True"

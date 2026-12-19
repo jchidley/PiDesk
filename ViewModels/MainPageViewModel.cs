@@ -26,6 +26,12 @@ public partial class MainPageViewModel : ObservableObject, IAsyncDisposable
     {
         _dispatcher = dispatcher;
         WorkingDirectory = Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+#if DEBUG
+        if (PiUiTestConfiguration.Current is { } configuration)
+        {
+            WorkingDirectory = configuration.ProjectPath;
+        }
+#endif
         _session.EventReceived += HandleEventAsync;
         _session.ErrorReceived += error => _dispatcher.TryEnqueue(() => ShowError(error));
     }
@@ -213,9 +219,13 @@ public partial class MainPageViewModel : ObservableObject, IAsyncDisposable
             {
                 PromptText = PiComposerRecovery.Restore(PromptText, [text]);
             }
-            if (IsStreaming)
+            if (receipt.Disposition == PiPromptDisposition.Queued)
             {
                 StatusText = "Message queued to steer the current run";
+            }
+            else if (receipt.Disposition == PiPromptDisposition.Handled)
+            {
+                StatusText = "Input handled by Pi";
             }
         }
         catch (Exception ex)
@@ -516,8 +526,9 @@ public partial class MainPageViewModel : ObservableObject, IAsyncDisposable
                     IsStreaming = true;
                     HasError = false;
                     break;
-                case AgentSettledEvent:
+                case AgentSettledEvent settled:
                     IsStreaming = false;
+                    if (settled.Aborted) StatusText = "Ready · Aborted";
                     _statsRefreshTask = RefreshStatsAfterAsync(_statsRefreshTask, _visibleSessionGeneration);
                     break;
                 case RetryStartedEvent retry:

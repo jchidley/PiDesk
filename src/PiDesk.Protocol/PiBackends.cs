@@ -166,8 +166,28 @@ internal interface IPiBackendProvider
 
 internal sealed class PiBackendProvider(ICommandRunner commandRunner) : IPiBackendProvider
 {
-    private const string ResolveWslCommands = "node=$(command -v node 2>/dev/null || true); pi=$(command -v pi 2>/dev/null || true); case \"$node\" in /mnt/*) node=;; esac; case \"$pi\" in /mnt/*) pi=;; esac; fnm_bin=\"$HOME/.local/share/fnm/aliases/default/bin\"; if [ -z \"$node\" ] && [ -x \"$fnm_bin/node\" ]; then node=$(readlink -f \"$fnm_bin/node\"); fi; if [ -z \"$pi\" ] && [ -e \"$fnm_bin/pi\" ]; then pi=$(readlink -f \"$fnm_bin/pi\"); fi; [ -n \"$node\" ] || exit 20; [ -n \"$pi\" ] || exit 21; printf '%s\\n%s\\n' \"$node\" \"$(readlink -f \"$pi\")\"";
-    private const string ReadPackageMetadata = "const fs=require('fs'),p=require('path'),cli=process.argv[1],pkg=p.resolve(p.dirname(cli),'..','..','package.json');if(!fs.existsSync(cli)||!fs.existsSync(pkg))process.exit(22);const m=JSON.parse(fs.readFileSync(pkg,'utf8'));if(!m.version)process.exit(23);process.stdout.write(JSON.stringify({cli:p.resolve(cli),version:m.version}));";
+    private const string ResolveWslCommands = "node=$(command -v node 2>/dev/null || true); pi=$(command -v pi 2>/dev/null || true); case \"$node\" in /mnt/*) node=;; esac; case \"$pi\" in /mnt/*) pi=;; esac; if [ -z \"$pi\" ] && [ -x \"$HOME/.pi/agent/bin/pi\" ]; then pi=\"$HOME/.pi/agent/bin/pi\"; fi; fnm_bin=\"$HOME/.local/share/fnm/aliases/default/bin\"; if [ -z \"$node\" ] && [ -x \"$fnm_bin/node\" ]; then node=$(readlink -f \"$fnm_bin/node\"); fi; if [ -z \"$pi\" ] && [ -e \"$fnm_bin/pi\" ]; then pi=$(readlink -f \"$fnm_bin/pi\"); fi; [ -n \"$node\" ] || exit 20; [ -n \"$pi\" ] || exit 21; printf '%s\\n%s\\n' \"$node\" \"$(readlink -f \"$pi\")\"";
+    internal const string ReadPackageMetadata = """
+        const fs=require('fs'),p=require('path'),launcher=fs.realpathSync(process.argv[1]);
+        let dir=p.dirname(launcher);
+        const root=p.resolve(dir,'..','install');
+        if(fs.existsSync(p.join(root,'current-version'))||fs.existsSync(p.join(dir,'pi-launcher.js'))) {
+          const release=fs.readFileSync(p.join(root,'current-version'),'utf8').trim();
+          if(!/^[0-9A-Za-z._+-]+$/.test(release)||release==='.'||release==='..')throw Error('Invalid managed Pi version');
+          dir=p.join(root,'releases',release,'node_modules','@earendil-works','pi-coding-agent');
+        } else {
+          while(!fs.existsSync(p.join(dir,'package.json'))) {
+            const parent=p.dirname(dir);if(parent===dir)throw Error('Pi package metadata not found');dir=parent;
+          }
+        }
+        const m=JSON.parse(fs.readFileSync(p.join(dir,'package.json'),'utf8'));
+        if(m.name!=='@earendil-works/pi-coding-agent'||!m.version)throw Error('Invalid Pi package metadata');
+        const bin=typeof m.bin==='string'?m.bin:m.bin?.pi;
+        if(typeof bin!=='string'||!bin)throw Error('Pi executable not declared');
+        const cli=p.resolve(dir,bin),relative=p.relative(dir,cli);
+        if(p.isAbsolute(relative)||relative==='..'||relative.startsWith('../')||relative.startsWith('..\\')||!fs.statSync(cli).isFile())throw Error('Invalid Pi executable');
+        process.stdout.write(JSON.stringify({cli,version:m.version,nodeVersion:process.versions.node}));
+        """;
     private static readonly Regex DrivePath = new("^[A-Za-z]:[\\\\/]", RegexOptions.CultureInvariant);
 
     public PiBackendProvider() : this(new ProcessCommandRunner())
@@ -180,6 +200,10 @@ internal sealed class PiBackendProvider(ICommandRunner commandRunner) : IPiBacke
         if (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("PIDESK_UI_TEST_RPC_SCRIPT")))
         {
             return [PiBackend.Windows, PiBackend.Wsl("Fixture WSL"), PiBackend.Wsl("Unavailable WSL")];
+        }
+        if (PiUiTestConfiguration.Current is not null)
+        {
+            return [PiBackend.Windows];
         }
 #endif
         CommandResult result;
@@ -226,7 +250,7 @@ internal sealed class PiBackendProvider(ICommandRunner commandRunner) : IPiBacke
 #endif
         return backend.Kind switch
         {
-            PiBackendKind.Windows => PrepareWindows(backend, projectPath),
+            PiBackendKind.Windows => await PrepareWindowsAsync(backend, projectPath, cancellationToken),
             PiBackendKind.Wsl => await PrepareWslAsync(backend, projectPath, cancellationToken),
             _ => throw new NotSupportedException($"Unsupported Pi backend: {backend.Kind}"),
         };
@@ -289,7 +313,7 @@ internal sealed class PiBackendProvider(ICommandRunner commandRunner) : IPiBacke
         return info;
     }
 
-    private static PiPreparedBackend PrepareWindows(PiBackend backend, string projectPath)
+    private async Task<PiPreparedBackend> PrepareWindowsAsync(PiBackend backend, string projectPath, CancellationToken cancellationToken)
     {
         if (projectPath.StartsWith(@"\\wsl.localhost\", StringComparison.OrdinalIgnoreCase) ||
             projectPath.StartsWith(@"\\wsl$\", StringComparison.OrdinalIgnoreCase))
@@ -310,7 +334,27 @@ internal sealed class PiBackendProvider(ICommandRunner commandRunner) : IPiBacke
             throw new DirectoryNotFoundException($"Windows project folder does not exist: {projectPath}");
         }
 
-        return new PiPreparedBackend(backend, PiRuntimeResolver.ResolveWindows(), Path.GetFullPath(projectPath));
+#if DEBUG
+        if (PiUiTestConfiguration.Current is { } testConfiguration &&
+            !string.Equals(Path.GetFullPath(projectPath), Path.GetFullPath(testConfiguration.ProjectPath), StringComparison.OrdinalIgnoreCase))
+        {
+            throw new InvalidOperationException("An isolated UI test cannot select a different project.");
+        }
+#endif
+        var runtime = PiRuntimeResolver.ResolveWindows();
+#if DEBUG
+        if (PiUiTestConfiguration.Current is { FixturePath: null } configuration)
+        {
+            runtime = runtime with { AdditionalArguments = configuration.ProviderArguments };
+        }
+#endif
+        var node = await commandRunner.RunAsync(runtime.NodePath, ["--version"], cancellationToken);
+        if (node.ExitCode != 0)
+        {
+            throw new InvalidDataException($"Windows Node.js preflight failed: {CleanError(node.StandardError)}");
+        }
+        PiRuntimeResolver.ValidateNodeVersion(node.StandardOutput);
+        return new PiPreparedBackend(backend, runtime, Path.GetFullPath(projectPath));
     }
 
     private async Task<PiPreparedBackend> PrepareWslAsync(
@@ -318,6 +362,12 @@ internal sealed class PiBackendProvider(ICommandRunner commandRunner) : IPiBacke
         string projectPath,
         CancellationToken cancellationToken)
     {
+#if DEBUG
+        if (PiUiTestConfiguration.Current is not null)
+        {
+            throw new InvalidOperationException("Isolated real-provider UI tests use Windows only.");
+        }
+#endif
         var distribution = backend.Distribution;
         if (string.IsNullOrWhiteSpace(distribution))
         {
@@ -360,6 +410,7 @@ internal sealed class PiBackendProvider(ICommandRunner commandRunner) : IPiBacke
             using var document = JsonDocument.Parse(metadata.StandardOutput);
             cliPath = document.RootElement.GetProperty("cli").GetString() ?? string.Empty;
             version = document.RootElement.GetProperty("version").GetString() ?? string.Empty;
+            PiRuntimeResolver.ValidateNodeVersion(document.RootElement.GetProperty("nodeVersion").GetString() ?? string.Empty);
         }
         catch (Exception ex) when (ex is JsonException or InvalidOperationException or KeyNotFoundException)
         {

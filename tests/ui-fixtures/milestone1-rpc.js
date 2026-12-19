@@ -50,7 +50,7 @@ async function runActivity(version) {
   write({ type: "tool_execution_end", toolCallId: "call-build", toolName: "bash", args: { command: "exit 7" }, result: { content: [{ type: "text", text: "BUILD-FINAL-ERROR" }], details: { exitCode: 7 } }, isError: true });
   write({ type: "message_end", message: { role: "assistant", content: [{ type: "text", text: "Fixture activity complete" }], stopReason: "stop" } });
   isStreaming = false;
-  write({ type: "agent_settled" });
+  write({ type: "agent_settled", aborted: false });
 }
 
 async function runLargeOutput(version) {
@@ -63,7 +63,7 @@ async function runLargeOutput(version) {
   if (version !== runVersion) return;
   write({ type: "tool_execution_end", toolCallId: "call-large", toolName: "bash", args: { command: "large-output" }, result: { content: [{ type: "text", text: output }], details: { lineCount: 10000 } }, isError: false });
   isStreaming = false;
-  write({ type: "agent_settled" });
+  write({ type: "agent_settled", aborted: false });
 }
 
 const markdown = "# Safe Markdown\n- **bold item** with `inline code`\n[external](https://example.invalid/path)\n[local](C:\\\\private\\\\file.txt)\n![remote](https://example.invalid/image.png)\n<img src=\"https://example.invalid/tracker.png\">\n```powershell\nWrite-Output SAFE-CODE\n```\n~~unsupported~~";
@@ -88,7 +88,7 @@ readline.createInterface({ input: process.stdin }).on("line", line => {
       respond(command, { cost: 0, contextUsage: { percent: 1 } });
       break;
     case "prompt": {
-      respond(command);
+      respond(command, { disposition: "started" });
       const version = ++runVersion;
       promptCount += 1;
       if (promptCount === 1) void runActivity(version);
@@ -100,7 +100,7 @@ readline.createInterface({ input: process.stdin }).on("line", line => {
       runVersion += 1;
       if (isStreaming) {
         isStreaming = false;
-        write({ type: "agent_settled" });
+        write({ type: "agent_settled", aborted: true });
       }
       break;
     case "clear_queue":

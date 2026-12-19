@@ -232,7 +232,10 @@ public sealed class PiBackendTests
 
     [Theory]
     [InlineData("0.84.4")]
-    [InlineData("0.86.0")]
+    [InlineData("0.85.0")]
+    [InlineData("1.1.1")]
+    [InlineData("1.2.0")]
+    [InlineData("2.0.0")]
     public async Task OutOfRangeWslVersionFailsBeforeRpcLaunch(string version)
     {
         var provider = new StaticBackendProvider((backend, path) =>
@@ -362,7 +365,7 @@ public sealed class PiBackendTests
     private static RecordingRunner SuccessfulWslRunner() => new((_, arguments) =>
     {
         if (arguments.Contains("wslpath")) return new(0, "/mnt/c/Users/me/project\n", string.Empty);
-        if (arguments.Contains("-e")) return new(0, "{\"cli\":\"/home/me/.local/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js\",\"version\":\"0.85.0\"}", string.Empty);
+        if (arguments.Contains("-e")) return new(0, "{\"cli\":\"/home/me/.local/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js\",\"version\":\"1.1.0\",\"nodeVersion\":\"22.19.0\"}", string.Empty);
         if (arguments.Contains("test -d \"$1\"")) return new(0, string.Empty, string.Empty);
         return new(0, "/usr/bin/node\n/home/me/.local/lib/node_modules/@earendil-works/pi-coding-agent/dist/bundle/cli.js\n", string.Empty);
     });

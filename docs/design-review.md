@@ -1,6 +1,6 @@
 # Design review
 
-This review records the current quality and completeness of PiDesk against Pi 0.85.0 and the upstream Microsoft WinUI development skills. It is a point-in-time assessment, not the implementation plan; implementation status and planned work belong in [the improvement plan](improvement-plan.md), while the detailed interactive-mode comparison is in [the Pi TUI capability gap review](tui-gap-review.md).
+This historical review records the quality and completeness of PiDesk against Pi 0.85.0 and the upstream Microsoft WinUI development skills. It is a point-in-time assessment, not the implementation plan; implementation status and planned work belong in [the improvement plan](improvement-plan.md), while the detailed interactive-mode comparison is in [the Pi TUI capability gap review](tui-gap-review.md).
 
 The latest implementation review verified a warning-free analyzer build, 72 deterministic protocol/process tests, a focused 4-scenario backend UI run, a 17-scenario fake-RPC Milestone 1 UI acceptance run, and the earlier 16-scenario real-Pi UI smoke test against Pi 0.84.4. The shared production library combines bounded transport handling with a typed session service, explicit lifecycle states, restored session snapshots, non-destructive candidate project startup, prompt and queue recovery, serialized mutations, and generation-safe latest-selection-wins selectors. Focused mutation trials from the preceding slices killed six semantic defects across exact record-size handling, CRLF normalization, stale-generation suppression, newest-stderr retention, version validation, and required response fields. One recorded survivor identified a fixture-unreachable large-single-chunk path rather than a missing externally exercised contract.
 
@@ -65,6 +65,10 @@ The local `winui-design`, `winui-dev-workflow`, `winui-code-review`, and `winui-
 - `winui-session-report` supports Copilot CLI and Claude Code but not the Pi session format, even though the other skills run successfully under Pi.
 
 ## Upstream references
+
+### Baseline migration note
+
+The runtime baseline is now Pi 1.1.0 and WinApp CLI/build integration/analyzer 0.7.1. See [the adoption audit](pi-1.1-adoption.md) for current checks and [the plan](improvement-plan.md#local-patch-status--2026-10-09) for the separate local session-RPC patch. The UI evidence and findings below are historical, not a new desktop acceptance run.
 
 ### Pi 0.85.0
 

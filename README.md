@@ -6,8 +6,8 @@ PiDesk is a native WinUI 3 front end for the [Pi coding agent](https://pi.dev). 
 
 ## Quick start
 
-1. Install and authenticate Pi, and ensure `pi.cmd` is on `PATH`.
-2. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [WinApp CLI 0.6+](https://github.com/microsoft/winappcli), and enable Windows Developer Mode.
+1. Install and authenticate Pi 1.1.0 with native Node.js 22.19.0 or later, and ensure `pi.cmd` is on `PATH`. Managed Pi installations and global npm installations are supported.
+2. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download) and [WinApp CLI 0.7+](https://github.com/microsoft/winappcli), and enable Windows Developer Mode.
 3. In PowerShell 7, run `./BuildAndRun.ps1`.
 4. Choose a project folder, select a model and thinking level, then describe the task.
 
@@ -30,26 +30,35 @@ PiDesk is currently a functional RPC client but does not yet provide full graphi
 ## Documentation
 
 - [Architecture](docs/architecture.md)
-- [Current design review](docs/design-review.md)
+- [Design review (Pi 0.85.0)](docs/design-review.md)
 - [Pi TUI capability gap review](docs/tui-gap-review.md)
 - [Improvement plan](docs/improvement-plan.md)
 - [Development and testing](docs/development.md)
+- [Desktop testing](docs/ui-testing.md)
 
 ## Verification
 
-Build with the bundled WinUI analyzer without launching:
+Build with the project-referenced WinUI analyzer without launching:
 
 ```powershell
 ./BuildAndRun.ps1 . --no-launch --arch x64
 ```
 
-Run the UI tests against a launched process:
+Run deterministic offline protocol and UI harness tests:
 
 ```powershell
-./ui-tests.ps1 -AppPid <PID>
+dotnet test tests/PiDesk.Tests/PiDesk.Tests.csproj
+./tests/Test-UiHarness.ps1
 ```
 
-The UI test sends two model prompts, including an abort test that requests a PowerShell sleep, and may incur provider cost. Obtain explicit approval for this live smoke test; use the deterministic protocol suite for ordinary offline validation. The latest recorded result is in [`docs/evidence/ui-test-results.json`](docs/evidence/ui-test-results.json).
+Run repeatable isolated desktop fixture tests (close existing PiDesk windows first):
+
+```powershell
+./Run-UiTests.ps1 -Suite Activity
+./Run-UiTests.ps1 -Suite Backend -NoBuild
+```
+
+Live provider smoke runs send up to two real model prompts (may incur provider cost) and require an isolated run manifest, `-ApproveProviderPrompts`, and a command-backed API key; see [Desktop testing](docs/ui-testing.md). Current Pi 1.1.0 validation results are in [docs/pi-1.1-validation.md](docs/pi-1.1-validation.md); [docs/evidence/ui-test-results.json](docs/evidence/ui-test-results.json) is historical Pi 0.84.4 evidence.
 
 ## About This Code
 

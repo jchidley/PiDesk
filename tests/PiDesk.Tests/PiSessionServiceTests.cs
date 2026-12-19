@@ -6,13 +6,39 @@ namespace PiDesk.Tests;
 
 public sealed class PiSessionProtocolTests
 {
+    [Theory]
+    [InlineData("started", PiPromptDisposition.Started)]
+    [InlineData("queued", PiPromptDisposition.Queued)]
+    [InlineData("handled", PiPromptDisposition.Handled)]
+    public void PromptDispositionIsAuthoritative(string value, PiPromptDisposition expected)
+    {
+        var receipt = PiProtocolParser.ParsePromptReceipt(Parse("{\"data\":{\"disposition\":\"" + value + "\"}}"));
+        Assert.Equal(expected, receipt.Disposition);
+        Assert.True(receipt.Accepted);
+    }
+
+    [Theory]
+    [InlineData("{\"data\":{}}")]
+    [InlineData("{\"data\":{\"disposition\":\"unknown\"}}")]
+    public void MissingOrUnknownPromptDispositionFailsClosed(string json) =>
+        Assert.Throws<InvalidDataException>(() => PiProtocolParser.ParsePromptReceipt(Parse(json)));
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void SettledPreservesAbortOutcome(bool aborted)
+    {
+        var result = PiProtocolParser.ParseEvent(Parse("{\"type\":\"agent_settled\",\"aborted\":" + (aborted ? "true" : "false") + "}"));
+        Assert.Equal(aborted, Assert.IsType<AgentSettledEvent>(result).Aborted);
+    }
+
     [Fact]
     public void ParsesEveryCurrentlyHandledEventType()
     {
         var cases = new (string Json, Type Expected)[]
         {
             ("""{"type":"agent_start"}""", typeof(AgentStartedEvent)),
-            ("""{"type":"agent_settled"}""", typeof(AgentSettledEvent)),
+            ("""{"type":"agent_settled","aborted":false}""", typeof(AgentSettledEvent)),
             ("""{"type":"queue_update","steering":["s"],"followUp":["f"]}""", typeof(QueueUpdatedEvent)),
             ("""{"type":"message_update","assistantMessageEvent":{"type":"text_delta","delta":"hi"}}""", typeof(AssistantTextDeltaEvent)),
             ("""{"type":"message_end","message":{"role":"assistant","content":[{"type":"text","text":"done"}],"stopReason":"stop"}}""", typeof(AssistantMessageEndedEvent)),
@@ -97,6 +123,16 @@ public sealed class PiSessionProtocolTests
     }
 
     [Fact]
+    public void AdditiveNestedToolAndDurationFieldsDoNotChangeToolIdentityOrResult()
+    {
+        var ended = Assert.IsType<ToolEndedEvent>(PiProtocolParser.ParseEvent(Parse(
+            """{"type":"tool_execution_end","toolCallId":"nested-1","parentToolCallId":"codemode-1","toolName":"read","result":{"content":[{"type":"text","text":"nested output"}],"structuredContent":{"lines":1}},"isError":false,"durationMs":12.5}""")));
+        Assert.Equal("nested-1", ended.Id);
+        Assert.Equal("nested output", ended.Result.Text);
+        Assert.False(ended.IsError);
+    }
+
+    [Fact]
     public void NonObjectToolArgumentsFailAtTheTypedBoundary()
     {
         var exception = Assert.Throws<InvalidDataException>(() => PiProtocolParser.ParseEvent(Parse(
@@ -148,6 +184,25 @@ public sealed class PiSessionProtocolTests
 
 public sealed class PiSessionServiceTests
 {
+    [Theory]
+    [InlineData("normal", PiPromptDisposition.Started)]
+    [InlineData("prompt-queued", PiPromptDisposition.Queued)]
+    [InlineData("prompt-handled", PiPromptDisposition.Handled)]
+    public async Task PromptReturnsBackendDispositionWithoutInventingARun(string behavior, PiPromptDisposition expected)
+    {
+        var logPath = Path.Combine(Path.GetTempPath(), $"pidesk-disposition-{Guid.NewGuid():N}.log");
+        try
+        {
+            await using var session = new PiSessionService(CreateRpc(behavior, logPath),
+                () => new PiRuntimeInfo("node.exe", "fake.js", PiSessionService.MinimumSupportedPiVersion));
+            await session.StartAsync(Directory.GetCurrentDirectory());
+            var receipt = await session.PromptAsync("input", steer: true);
+            Assert.Equal(expected, receipt.Disposition);
+            Assert.Equal(PiSessionLifecycleState.Connected, session.LifecycleState);
+        }
+        finally { File.Delete(logPath); }
+    }
+
     [Fact]
     public async Task UnsupportedVersionFailsBeforeProcessLaunch()
     {
@@ -170,14 +225,14 @@ public sealed class PiSessionServiceTests
     }
 
     [Fact]
-    public async Task NewerPatchVersionPassesAuditedVersionRange()
+    public async Task AuditedReleasePassesVersionGate()
     {
         var logPath = Path.Combine(Path.GetTempPath(), $"pidesk-newer-version-{Guid.NewGuid():N}.log");
         try
         {
             var rpc = CreateRpc("normal", logPath);
             await using var session = new PiSessionService(rpc,
-                () => new PiRuntimeInfo("node.exe", "fake.js", "0.85.1", PiBackend.Windows));
+                () => new PiRuntimeInfo("node.exe", "fake.js", "1.1.0", PiBackend.Windows));
 
             await session.StartAsync(Directory.GetCurrentDirectory());
 

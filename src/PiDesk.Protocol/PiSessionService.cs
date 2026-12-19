@@ -5,8 +5,8 @@ namespace PiDesk.Services;
 
 public sealed class PiSessionService : IAsyncDisposable
 {
-    public const string MinimumSupportedPiVersion = "0.85.0";
-    public const string ExclusiveMaximumSupportedPiVersion = "0.86.0";
+    public const string MinimumSupportedPiVersion = "1.1.0";
+    public const string ExclusiveMaximumSupportedPiVersion = "1.1.1";
     private readonly Func<PiRuntimeInfo, PiRpcClient> _rpcFactory;
     private readonly IPiBackendProvider _backendProvider;
     private readonly SemaphoreSlim _operationLock = new(1, 1);
@@ -131,16 +131,15 @@ public sealed class PiSessionService : IAsyncDisposable
 
     public async Task<PiPromptReceipt> PromptAsync(string message, bool steer, CancellationToken cancellationToken = default)
     {
-        await RunForCurrentSessionAsync(async rpc =>
+        return await RunForCurrentSessionAsync(async rpc =>
         {
             var command = new JsonObject { ["type"] = "prompt", ["message"] = message };
             if (steer)
             {
                 command["streamingBehavior"] = "steer";
             }
-            await rpc.SendAsync(command, cancellationToken);
+            return PiProtocolParser.ParsePromptReceipt(await rpc.SendAsync(command, cancellationToken));
         }, cancellationToken);
-        return new PiPromptReceipt(true);
     }
 
     public async Task<PiClearedQueue> ClearQueueAsync(CancellationToken cancellationToken = default) =>
@@ -355,7 +354,7 @@ public sealed class PiSessionService : IAsyncDisposable
         if (installedVersion < minimumVersion || installedVersion >= exclusiveMaximumVersion)
         {
             throw new NotSupportedException(
-                $"{BackendDescription(runtime.Backend)} has Pi {runtime.Version}, which is unsupported. PiDesk supports Pi {MinimumSupportedPiVersion} or later in the audited 0.85.x line.");
+                $"{BackendDescription(runtime.Backend)} has Pi {runtime.Version}, which is unsupported. PiDesk currently supports the audited Pi {MinimumSupportedPiVersion} release. Update PiDesk's compatibility audit before using another version.");
         }
     }
 

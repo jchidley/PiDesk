@@ -58,7 +58,11 @@ public sealed record PiSelectorUpdate(
     string ThinkingLevel);
 
 public sealed record PiSessionReplacement(bool Cancelled, PiSessionSnapshot? Snapshot);
-public sealed record PiPromptReceipt(bool Accepted);
+public enum PiPromptDisposition { Started, Queued, Handled }
+public sealed record PiPromptReceipt(PiPromptDisposition Disposition)
+{
+    public bool Accepted => true;
+}
 public sealed record PiClearedQueue(IReadOnlyList<string> Steering, IReadOnlyList<string> FollowUp)
 {
     public IEnumerable<string> InDeliveryOrder => Steering.Concat(FollowUp);
@@ -119,7 +123,7 @@ public sealed record ExtensionUiResponse(
 
 public abstract record PiSessionEvent;
 public sealed record AgentStartedEvent : PiSessionEvent;
-public sealed record AgentSettledEvent : PiSessionEvent;
+public sealed record AgentSettledEvent(bool Aborted = false) : PiSessionEvent;
 public sealed record QueueUpdatedEvent(PiClearedQueue Queue) : PiSessionEvent;
 public sealed record AssistantTextDeltaEvent(string Delta) : PiSessionEvent;
 public sealed record AssistantThinkingStartedEvent(int ContentIndex) : PiSessionEvent;
@@ -168,7 +172,7 @@ internal static class PiProtocolParser
         return type switch
         {
             "agent_start" => new AgentStartedEvent(),
-            "agent_settled" => new AgentSettledEvent(),
+            "agent_settled" => new AgentSettledEvent(RequiredBoolean(message, "aborted")),
             "queue_update" => new QueueUpdatedEvent(new PiClearedQueue(
                 ParseStringArray(message, "steering"), ParseStringArray(message, "followUp"))),
             "message_update" => ParseMessageUpdate(message),
@@ -327,6 +331,15 @@ internal static class PiProtocolParser
 
     public static bool ParseCancelled(JsonElement response) =>
         RequiredBoolean(RequiredObject(response, "data"), "cancelled");
+
+    public static PiPromptReceipt ParsePromptReceipt(JsonElement response) =>
+        new(RequiredString(RequiredObject(response, "data"), "disposition") switch
+        {
+            "started" => PiPromptDisposition.Started,
+            "queued" => PiPromptDisposition.Queued,
+            "handled" => PiPromptDisposition.Handled,
+            var value => throw Invalid($"unknown prompt disposition '{value}'"),
+        });
 
     public static PiClearedQueue ParseClearedQueue(JsonElement response)
     {

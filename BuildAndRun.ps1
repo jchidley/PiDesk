@@ -1,12 +1,11 @@
 <#
 .SYNOPSIS
-Runs a WinUI 3 project with WinApp CLI 0.6+ and the bundled analyzer.
+Runs a WinUI 3 project with WinApp CLI 0.7+ and the project's NuGet analyzer.
 
 .DESCRIPTION
 WinApp CLI owns input resolution, restore, build, architecture selection,
 output discovery, runtime setup, package registration, and launch. This thin
-wrapper forwards its arguments unchanged, injects
-Microsoft.WindowsAppSDK.Analyzers through MSBuild, and enables
+wrapper forwards its arguments unchanged and enables
 --debug-output by default for attached runs.
 
 Use WinApp's `--args "<arguments>"` form for application arguments; PowerShell
@@ -19,13 +18,15 @@ consumes an unquoted `--` delimiter when it invokes another PowerShell script.
 .\BuildAndRun.ps1 . --symbols
 #>
 
+#requires -Version 7.0
+
 $ErrorActionPreference = 'Stop'
-$minimumWinAppVersion = [version]'0.6.0'
+$minimumWinAppVersion = [version]'0.7.0'
 $arguments = @($args)
 
 $winapp = Get-Command winapp -ErrorAction SilentlyContinue
 if (-not $winapp) {
-    Write-Error "WinApp CLI 0.6 or later is required. Run /winui-setup, then retry."
+    Write-Error "WinApp CLI 0.7 or later is required. Run /winui-setup, then retry."
     exit 1
 }
 
@@ -45,15 +46,6 @@ if (-not $installedWinAppVersion) {
 }
 if ($installedWinAppVersion -lt $minimumWinAppVersion) {
     Write-Error "WinApp CLI $minimumWinAppVersion or later is required; found $installedWinAppVersion. Run /winui-setup to upgrade."
-    exit 1
-}
-
-$analyzerDir = Join-Path $PSScriptRoot 'analyzer'
-$analyzerDll = Join-Path $analyzerDir 'Microsoft.WindowsAppSDK.Analyzers.dll'
-$analyzerTargets = Join-Path $analyzerDir 'Microsoft.WindowsAppSDK.Analyzers.targets'
-if (-not (Test-Path -LiteralPath $analyzerDll -PathType Leaf) -or
-    -not (Test-Path -LiteralPath $analyzerTargets -PathType Leaf)) {
-    Write-Error "The bundled WinUI analyzer payload is incomplete. Reinstall the winui plugin."
     exit 1
 }
 
@@ -95,21 +87,12 @@ for ($i = 0; $i -lt $arguments.Count; $i++) {
 
     if ($valueOptions -icontains $token) {
         if ($i + 1 -lt $arguments.Count) {
-            $value = [string]$arguments[++$i]
-            if ($token -in '-p', '--property' -and
-                $value -match '(?i)^CustomAfterDirectoryBuildProps\s*=') {
-                Write-Error "CustomAfterDirectoryBuildProps is reserved for loading the bundled WinUI analyzer."
-                exit 1
-            }
+            $i++
         }
         continue
     }
 
     if ($token -match '(?i)^(?:-p|--property)[:=](?<value>.*)$') {
-        if ($Matches['value'] -match '(?i)^CustomAfterDirectoryBuildProps\s*=') {
-            Write-Error "CustomAfterDirectoryBuildProps is reserved for loading the bundled WinUI analyzer."
-            exit 1
-        }
         continue
     }
 
@@ -135,44 +118,10 @@ for ($i = 0; $i -lt $arguments.Count; $i++) {
     }
 }
 
-$tempBuildProps = Join-Path ([System.IO.Path]::GetTempPath()) "winui-build-$([guid]::NewGuid().ToString('N')).props"
-$escapedAnalyzerDll = [System.Security.SecurityElement]::Escape((Resolve-Path -LiteralPath $analyzerDll).Path)
-$escapedAnalyzerTargets = [System.Security.SecurityElement]::Escape((Resolve-Path -LiteralPath $analyzerTargets).Path)
-$propsContent = @"
-<Project>
-  <ItemGroup>
-    <Analyzer Include="$escapedAnalyzerDll" />
-  </ItemGroup>
-  <Import Project="$escapedAnalyzerTargets" />
-</Project>
-"@
-
 $runArgs = $arguments
 if (-not $debugSpecified -and -not $jsonOutput -and -not $noLaunch -and -not $detach) {
     $runArgs += '--debug-output'
 }
 
-$runExitCode = 1
-$previousCustomAfterProps = $env:CustomAfterDirectoryBuildProps
-try {
-    Set-Content -LiteralPath $tempBuildProps -Value $propsContent -Encoding utf8
-    # Microsoft.Common.props accepts a semicolon-delimited import list; the .NET SDK
-    # composes its own UseArtifactsOutputPath.props hook the same way.
-    $env:CustomAfterDirectoryBuildProps = if ($previousCustomAfterProps) {
-        "$previousCustomAfterProps;$tempBuildProps"
-    } else {
-        $tempBuildProps
-    }
-    & winapp run @runArgs
-    $runExitCode = $LASTEXITCODE
-}
-finally {
-    if ($null -eq $previousCustomAfterProps) {
-        Remove-Item Env:\CustomAfterDirectoryBuildProps -ErrorAction SilentlyContinue
-    } else {
-        $env:CustomAfterDirectoryBuildProps = $previousCustomAfterProps
-    }
-    Remove-Item -LiteralPath $tempBuildProps -Force -ErrorAction SilentlyContinue
-}
-
-exit $runExitCode
+& winapp run @runArgs
+exit $LASTEXITCODE

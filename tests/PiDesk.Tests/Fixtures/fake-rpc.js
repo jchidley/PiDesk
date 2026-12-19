@@ -7,6 +7,7 @@ let currentModel = { provider: "test", id: "model", name: "Test Model" };
 let currentThinkingLevel = "medium";
 
 function respond(command, data = undefined) {
+  if (command.type === "prompt" && data === undefined) data = { disposition: behavior === "prompt-handled" ? "handled" : behavior === "prompt-queued" ? "queued" : "started" };
   const response = { type: "response", id: command.id, command: command.type, success: true };
   if (data !== undefined) response.data = data;
   process.stdout.write(JSON.stringify(response) + "\n");
@@ -81,7 +82,7 @@ process.stdin.on("data", chunk => {
     } else if (command.type === "prompt" && behavior === "abort-clear-timeout") {
       process.stdout.write(JSON.stringify({ type: "queue_update", steering: ["first steer", "second steer"],
         followUp: ["later follow-up"] }) + "\n");
-      process.stdout.write(JSON.stringify({ type: "response", id: command.id, command: command.type, success: true }) + "\n");
+      respond(command);
     } else if (command.type === "clear_queue" && behavior === "abort-clear-timeout") {
       process.stdout.write(JSON.stringify({ type: "queue_update", steering: [], followUp: [] }) + "\n");
     } else if (command.type === "clear_queue") {
@@ -117,9 +118,9 @@ process.stdin.on("data", chunk => {
         pendingNewSession = null;
       }
     } else if (behavior === "lifecycle-events") {
-      process.stdout.write(JSON.stringify({ type: "response", id: command.id, command: command.type, success: true }) + "\n");
+      respond(command);
       process.stdout.write(JSON.stringify({ type: "agent_start" }) + "\n");
-      process.stdout.write(JSON.stringify({ type: "agent_settled" }) + "\n");
+      process.stdout.write(JSON.stringify({ type: "agent_settled", aborted: false }) + "\n");
     } else if (behavior === "crash") {
       process.stderr.write("fake child failure\n");
       process.exit(7);
@@ -127,9 +128,7 @@ process.stdin.on("data", chunk => {
       process.stderr.write("HEAD-MARKER" + "x".repeat(20000) + "TAIL-MARKER");
       process.exit(7);
     } else if (behavior !== "timeout") {
-      process.stdout.write(JSON.stringify({
-        type: "response", id: command.id, command: command.type, success: true
-      }) + "\n");
+      respond(command);
     }
   }
 });

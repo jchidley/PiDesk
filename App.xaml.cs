@@ -51,6 +51,17 @@ public partial class App : Application
     protected override void OnLaunched(Microsoft.UI.Xaml.LaunchActivatedEventArgs args)
     {
 #if DEBUG
+        const string configurationOption = "--ui-test-config=";
+        var configurationArgument = Environment.GetCommandLineArgs()
+            .Append(args.Arguments.Trim().Trim('"'))
+            .FirstOrDefault(argument => argument.StartsWith(configurationOption, StringComparison.Ordinal));
+        if (configurationArgument is not null)
+        {
+            var path = configurationArgument[configurationOption.Length..].Trim().Trim('"');
+            var configuration = Services.PiUiTestConfiguration.Load(path);
+            Services.PiUiTestConfiguration.Current = configuration;
+            Environment.SetEnvironmentVariable("PIDESK_UI_TEST_RPC_SCRIPT", configuration.FixturePath);
+        }
         const string fixtureOption = "--ui-test-rpc=";
         var fixtureArgument = Environment.GetCommandLineArgs()
             .Append(args.Arguments)

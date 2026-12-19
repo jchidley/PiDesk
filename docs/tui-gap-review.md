@@ -2,6 +2,8 @@
 
 This review records what PiDesk does and does not expose compared with Pi 0.85.0 interactive mode. It is a point-in-time capability assessment, not the implementation schedule. The canonical work order and acceptance criteria remain in [the improvement plan](improvement-plan.md).
 
+The current runtime baseline has since moved to Pi 1.1.0. This historical comparison is retained rather than relabelled as a fresh parity review; see [the adoption audit](pi-1.1-adoption.md) and the [local session-RPC patch status](improvement-plan.md#local-patch-status--2026-10-09).
+
 ## Evidence and comparison boundary
 
 The comparison was made against the installed `@earendil-works/pi-coding-agent` 0.85.0 package, especially its README and `docs/rpc.md`, `docs/sessions.md`, `docs/settings.md`, `docs/keybindings.md`, and `docs/tui.md`, plus the compiled interactive and RPC controllers. PiDesk source and its typed protocol tests were checked for the corresponding commands and events.
